@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FinanzBrücke — KDS Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #1a1d27;
+    --bg3: #222536;
+    --border: #2e3247;
+    --text: #e2e8f0;
+    --text2: #94a3b8;
+    --blue: #3b82f6;
+    --blue-light: #60a5fa;
+    --green: #22c55e;
+    --yellow: #f59e0b;
+    --red: #ef4444;
+    --purple: #a855f7;
+    --teal: #14b8a6;
+    --card-radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  /* HEADER */
+  .header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 18px 32px; display: flex; align-items: center; justify-content: space-between; }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo { width: 38px; height: 38px; background: linear-gradient(135deg, var(--blue), var(--purple)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 16px; color: #fff; }
+  .header h1 { font-size: 18px; font-weight: 700; letter-spacing: -0.3px; }
+  .header p { font-size: 12px; color: var(--text2); margin-top: 2px; }
+  .badge { background: #1e3a5f; color: var(--blue-light); border: 1px solid #2563eb44; padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+
+  /* NAV TABS */
+  .nav { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; gap: 4px; }
+  .nav-btn { padding: 12px 18px; font-size: 13px; color: var(--text2); background: none; border: none; border-bottom: 2px solid transparent; cursor: pointer; transition: all .2s; font-weight: 500; }
+  .nav-btn:hover { color: var(--text); }
+  .nav-btn.active { color: var(--blue-light); border-bottom-color: var(--blue); }
+
+  /* LAYOUT */
+  .main { padding: 28px 32px; max-width: 1400px; margin: 0 auto; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* KPI CARDS */
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .kpi { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 20px; position: relative; overflow: hidden; }
+  .kpi::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent, var(--blue)); }
+  .kpi-label { font-size: 11px; color: var(--text2); font-weight: 600; text-transform: uppercase; letter-spacing: .8px; margin-bottom: 8px; }
+  .kpi-value { font-size: 28px; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+  .kpi-sub { font-size: 12px; color: var(--text2); }
+  .kpi-icon { position: absolute; top: 16px; right: 16px; font-size: 22px; opacity: .15; }
+
+  /* CARDS */
+  .card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--card-radius); padding: 22px; margin-bottom: 20px; }
+  .card-title { font-size: 14px; font-weight: 700; margin-bottom: 4px; display: flex; align-items: center; gap: 8px; }
+  .card-sub { font-size: 12px; color: var(--text2); margin-bottom: 18px; line-height: 1.5; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+
+  /* TABLES */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; padding: 9px 12px; color: var(--text2); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; border-bottom: 1px solid var(--border); }
+  .tbl td { padding: 10px 12px; border-bottom: 1px solid #1e2235; }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl tr:hover td { background: #ffffff06; }
+
+  /* BADGES */
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .pill-red    { background: #3f1515; color: #f87171; border: 1px solid #7f1d1d55; }
+  .pill-yellow { background: #3d2a08; color: #fbbf24; border: 1px solid #78350f55; }
+  .pill-green  { background: #0f2e1a; color: #4ade80; border: 1px solid #14532d55; }
+  .pill-blue   { background: #0c1f40; color: #60a5fa; border: 1px solid #1e3a8a55; }
+  .pill-purple { background: #2e1a3d; color: #c084fc; border: 1px solid #6b21a855; }
+
+  /* RISK METER */
+  .risk-bar-wrap { display: flex; align-items: center; gap: 8px; }
+  .risk-bar { height: 6px; border-radius: 3px; flex: 1; background: var(--border); overflow: hidden; }
+  .risk-bar-fill { height: 100%; border-radius: 3px; transition: width .6s; }
+
+  /* ALERT BOX */
+  .alert { border-radius: 8px; padding: 12px 16px; margin-bottom: 12px; font-size: 13px; display: flex; align-items: flex-start; gap: 10px; }
+  .alert-red    { background: #2a0f0f; border: 1px solid #7f1d1d55; }
+  .alert-yellow { background: #2a1f0a; border: 1px solid #78350f55; }
+  .alert-green  { background: #0a1f10; border: 1px solid #14532d55; }
+  .alert-icon   { font-size: 16px; margin-top: 1px; }
+  .alert-body strong { display: block; font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+  .alert-body span   { font-size: 12px; color: var(--text2); line-height: 1.5; }
+
+  /* GAUGE */
+  .gauge-wrap { display: flex; flex-direction: column; align-items: center; }
+  .gauge-label { font-size: 12px; color: var(--text2); margin-top: 6px; }
+  .gauge-val { font-size: 22px; font-weight: 800; margin-top: 2px; }
+
+  /* CHART WRAPPER */
+  .chart-box { position: relative; height: 220px; }
+  .chart-box-lg { position: relative; height: 280px; }
+
+  /* SEGMENT BARS */
+  .seg-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .seg-label { width: 100px; font-size: 12px; color: var(--text2); text-align: right; }
+  .seg-bar-wrap { flex: 1; height: 22px; background: var(--bg3); border-radius: 4px; overflow: hidden; }
+  .seg-bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding-left: 8px; font-size: 11px; font-weight: 600; color: #fff; transition: width .8s; }
+  .seg-count { width: 32px; font-size: 12px; font-weight: 700; text-align: right; }
+
+  /* COUNTRY FLAGS */
+  .flag { font-size: 18px; }
+
+  /* UPDATE LOG */
+  .log-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .log-row:last-child { border-bottom: none; }
+  .log-time { font-size: 11px; color: var(--text2); min-width: 60px; }
+  .log-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* SCROLL */
+  .scroll-x { overflow-x: auto; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <div class="logo">FB</div>
+    <div>
+      <h1>FinanzBrücke — KDS Dashboard</h1>
+      <p>Kurumsal Kredi Riski ve Limit Yönetim Sistemi · Türkiye–Almanya Cross-Border</p>
+    </div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span class="badge">● CANLI</span>
+    <span style="font-size:12px;color:var(--text2)" id="clock"></span>
+  </div>
+</div>
+
+<div class="nav">
+  <button class="nav-btn active" onclick="showPage('overview')">📊 Genel Bakış</button>
+  <button class="nav-btn" onclick="showPage('risk')">⚠️ Risk Paneli</button>
+  <button class="nav-btn" onclick="showPage('portfolio')">🌍 Portföy Analizi</button>
+  <button class="nav-btn" onclick="showPage('collateral')">🔒 Teminat</button>
+  <button class="nav-btn" onclick="showPage('opportunities')">💡 Fırsatlar</button>
+  <button class="nav-btn" onclick="showPage('update')">🔄 Güncelleme</button>
+</div>
+
+<div class="main">
+
+  <!-- PAGE 1: OVERVIEW -->
+  <div class="page active" id="page-overview">
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent:#3b82f6">
+        <div class="kpi-label">Toplam Portföy (EUR)</div>
+        <div class="kpi-value" style="color:var(--blue-light)">€847M</div>
+        <div class="kpi-sub">20 aktif kredi · 2 reddedildi</div>
+        <div class="kpi-icon">💼</div>
+      </div>
+      <div class="kpi" style="--accent:#22c55e">
+        <div class="kpi-label">Aktif Firma</div>
+        <div class="kpi-value" style="color:#4ade80">20</div>
+        <div class="kpi-sub">10 TR · 8 DE · 2 AT</div>
+        <div class="kpi-icon">🏢</div>
+      </div>
+      <div class="kpi" style="--accent:#f59e0b">
+        <div class="kpi-label">Gecikmiş Taksit</div>
+        <div class="kpi-value" style="color:#fbbf24">4</div>
+        <div class="kpi-sub">Toplam €22.3K ceza</div>
+        <div class="kpi-icon">⏰</div>
+      </div>
+      <div class="kpi" style="--accent:#ef4444">
+        <div class="kpi-label">Kritik Risk (score>70)</div>
+        <div class="kpi-value" style="color:#f87171">3</div>
+        <div class="kpi-sub">Marmara, Güneydoğu, Trakya</div>
+        <div class="kpi-icon">🚨</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">📈 Ülke Bazlı Portföy Dağılımı</div>
+        <div class="card-sub">Onaylanan kredi tutarları · EUR bazında</div>
+        <div class="chart-box">
+          <canvas id="countryChart"></canvas>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎯 Risk Tier Dağılımı</div>
+        <div class="card-sub">Firma sayısına göre · KDS-7 güncelleme sonrası</div>
+        <div class="chart-box">
+          <canvas id="riskTierChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📋 Aktif Kredi Portföyü</div>
+      <div class="card-sub">Tüm disbursed krediler — risk skoru, teminat ve ödeme durumu</div>
+      <div class="scroll-x">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>Firma</th><th>Ülke</th><th>Tutar</th><th>Para Birimi</th>
+              <th>Vade (ay)</th><th>Faiz</th><th>Risk Skoru</th><th>Durum</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Anadolu Çelik Sanayi</td><td>🇹🇷 TR</td><td>40,000,000</td><td>TRY</td><td>36</td><td>24.50%</td><td><span class="pill pill-yellow">52</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Boğaziçi Lojistik</td><td>🇹🇷 TR</td><td>15,000,000</td><td>TRY</td><td>24</td><td>23.80%</td><td><span class="pill pill-green">28</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>İstanbul Kimya</td><td>🇹🇷 TR</td><td>18,000,000</td><td>EUR</td><td>18</td><td>5.80%</td><td><span class="pill pill-green">38</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Ankara Enerji</td><td>🇹🇷 TR</td><td>85,000,000</td><td>TRY</td><td>60</td><td>22.90%</td><td><span class="pill pill-green">22</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Karadeniz Gıda</td><td>🇹🇷 TR</td><td>7,500,000</td><td>TRY</td><td>12</td><td>25.10%</td><td><span class="pill pill-red">68</span></td><td><span class="pill pill-yellow">GECİKMELİ</span></td></tr>
+            <tr><td>Ege Makine</td><td>🇹🇷 TR</td><td>20,000,000</td><td>EUR</td><td>24</td><td>6.20%</td><td><span class="pill pill-green">25</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Trakya Otomotiv</td><td>🇹🇷 TR</td><td>25,000,000</td><td>EUR</td><td>18</td><td>5.90%</td><td><span class="pill pill-red">72</span></td><td><span class="pill pill-yellow">GECİKMELİ</span></td></tr>
+            <tr><td>Kapadokya Tarım</td><td>🇹🇷 TR</td><td>5,500,000</td><td>TRY</td><td>24</td><td>22.00%</td><td><span class="pill pill-green">18</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Müller Maschinenbau</td><td>🇩🇪 DE</td><td>60,000,000</td><td>EUR</td><td>36</td><td>5.10%</td><td><span class="pill pill-green">15</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Rhein Chemikalien</td><td>🇩🇪 DE</td><td>150,000,000</td><td>EUR</td><td>24</td><td>4.90%</td><td><span class="pill pill-green">12</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Stuttgart Automotive</td><td>🇩🇪 DE</td><td>100,000,000</td><td>EUR</td><td>48</td><td>4.80%</td><td><span class="pill pill-green">10</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+            <tr><td>Frankfurt Finanz</td><td>🇩🇪 DE</td><td>200,000,000</td><td>EUR</td><td>60</td><td>4.50%</td><td><span class="pill pill-green">8</span></td><td><span class="pill pill-green">DISBURSED</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 2: RISK PANELİ (KDS-1, KDS-3) -->
+  <div class="page" id="page-risk">
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent:#ef4444">
+        <div class="kpi-label">KRİTİK (score ≥70)</div>
+        <div class="kpi-value" style="color:#f87171">3</div>
+        <div class="kpi-sub">Limit dondurma gündemde</div>
+      </div>
+      <div class="kpi" style="--accent:#f59e0b">
+        <div class="kpi-label">YÜKSEK (50–69)</div>
+        <div class="kpi-value" style="color:#fbbf24">2</div>
+        <div class="kpi-sub">Yakın izlemede</div>
+      </div>
+      <div class="kpi" style="--accent:#3b82f6">
+        <div class="kpi-label">ORTA (30–49)</div>
+        <div class="kpi-value" style="color:#60a5fa">4</div>
+        <div class="kpi-sub">Normal takip</div>
+      </div>
+      <div class="kpi" style="--accent:#22c55e">
+        <div class="kpi-label">DÜŞÜK (&lt;30)</div>
+        <div class="kpi-value" style="color:#4ade80">11</div>
+        <div class="kpi-sub">Preferansiyel müşteriler</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">🚨 KDS-1: Risk Erken Uyarı Paneli</div>
+        <div class="card-sub">Risk skoru >60 VE gecikmiş ödemesi olan firmalar · Acil aksiyon gerekli</div>
+        <div class="alert alert-red">
+          <span class="alert-icon">🔴</span>
+          <div class="alert-body">
+            <strong>Trakya Otomotiv Parça Ltd. — Risk: 72 / B</strong>
+            <span>42 gün gecikmiş taksit · €8,000 ceza · Döviz kur baskısı tespit edildi. Öneri: Ek teminat talep et veya limit dondur.</span>
+          </div>
+        </div>
+        <div class="alert alert-red">
+          <span class="alert-icon">🔴</span>
+          <div class="alert-body">
+            <strong>Karadeniz Gıda İhracat Ltd. — Risk: 68 / B</strong>
+            <span>38 gün gecikmiş taksit · ₺6,245 ceza · Sezonsal gelir dalgalanması. Öneri: Yakın izleme, taksit yeniden yapılandır.</span>
+          </div>
+        </div>
+        <div class="alert alert-yellow">
+          <span class="alert-icon">🟡</span>
+          <div class="alert-body">
+            <strong>Güneydoğu İnşaat Holding — Risk: 82 / CCC</strong>
+            <span>Kredi reddedildi ancak yeni başvuru bekleniyor. İnşaat sektörü durgunluğu devam ediyor.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">💳 KDS-3: Ödeme Performans Segmentasyonu</div>
+        <div class="card-sub">Firma başına ortalama gecikme gününe göre segment · Faiz fiyatlama kararı</div>
+        <div class="seg-row">
+          <div class="seg-label">MÜKEMMEL</div>
+          <div class="seg-bar-wrap"><div class="seg-bar-fill" style="width:55%;background:#22c55e">7 firma</div></div>
+          <div class="seg-count" style="color:#4ade80">7</div>
+        </div>
+        <div class="seg-row">
+          <div class="seg-label">İYİ</div>
+          <div class="seg-bar-wrap"><div class="seg-bar-fill" style="width:23%;background:#3b82f6">3 firma</div></div>
+          <div class="seg-count" style="color:#60a5fa">3</div>
+        </div>
+        <div class="seg-row">
+          <div class="seg-label">ORTA</div>
+          <div class="seg-bar-wrap"><div class="seg-bar-fill" style="width:15%;background:#f59e0b">2 firma</div></div>
+          <div class="seg-count" style="color:#fbbf24">2</div>
+        </div>
+        <div class="seg-row">
+          <div class="seg-label">SORUNLU</div>
+          <div class="seg-bar-wrap"><div class="seg-bar-fill" style="width:15%;background:#ef4444">2 firma</div></div>
+          <div class="seg-count" style="color:#f87171">2</div>
+        </div>
+        <div style="margin-top:16px;padding:12px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--text2)">
+          <strong style="color:var(--text)">Aksiyon:</strong> Mükemmel segmentteki 7 firmaya preferansiyel faiz teklifi hazırlanacak. Sorunlu 2 firmadan ek teminat talep edilecek.
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 Risk Skoru Dağılımı — Tüm Firmalar</div>
+      <div class="card-sub">Son değerlendirme tarihine göre · Yatay çizgi = 60 eşik değeri</div>
+      <div class="chart-box-lg">
+        <canvas id="riskScoreChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 3: PORTFÖY (KDS-2, KDS-4) -->
+  <div class="page" id="page-portfolio">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">🌍 KDS-4: Cross-Border Risk Yoğunlaşması</div>
+        <div class="card-sub">Ülke × para birimi bazında portföy · EXCEPT ile sorunlu segmentler ayrıldı</div>
+        <table class="tbl">
+          <thead><tr><th>Ülke</th><th>Para B.</th><th>Firma</th><th>Portföy</th><th>Ort. Risk</th><th>Limit Kull. %</th></tr></thead>
+          <tbody>
+            <tr><td>🇩🇪 DE</td><td>EUR</td><td>8</td><td>€687M</td><td><span class="pill pill-green">15.5</span></td><td>78%</td></tr>
+            <tr><td>🇹🇷 TR</td><td>TRY</td><td>6</td><td>₺153M</td><td><span class="pill pill-yellow">42.8</span></td><td>89%</td></tr>
+            <tr><td>🇹🇷 TR</td><td>EUR</td><td>4</td><td>€68M</td><td><span class="pill pill-yellow">46.0</span></td><td>84%</td></tr>
+            <tr><td>🇦🇹 AT</td><td>EUR</td><td>2</td><td>€34M</td><td><span class="pill pill-green">28.5</span></td><td>72%</td></tr>
+          </tbody>
+        </table>
+        <div style="margin-top:14px;padding:12px;background:var(--bg3);border-radius:8px;font-size:12px;color:var(--text2)">
+          <strong style="color:#f87171">Uyarı:</strong> TR/TRY portföyünde limit kullanım oranı %89 ile kritik eşiğe yaklaşıyor. Kur riskine karşı hedge stratejisi önerilir.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📊 KDS-2: Sektör Ortalaması Karşılaştırması</div>
+        <div class="card-sub">Sektör benchmark ortalamasının %150'sini aşan firmalar · Yoğunlaşma riski</div>
+        <div class="chart-box">
+          <canvas id="sectorChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🗺️ Portföy Ülke Dağılımı — Görsel</div>
+      <div class="card-sub">Onaylanan tutar bazında · EUR換算</div>
+      <div class="chart-box-lg">
+        <canvas id="portfolioChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 4: TEMİNAT (KDS-5) -->
+  <div class="page" id="page-collateral">
+    <div class="kpi-grid">
+      <div class="kpi" style="--accent:#22c55e">
+        <div class="kpi-label">YETERLİ Teminat</div>
+        <div class="kpi-value" style="color:#4ade80">14</div>
+        <div class="kpi-sub">Karşılama ≥%120</div>
+      </div>
+      <div class="kpi" style="--accent:#f59e0b">
+        <div class="kpi-label">SINIRDA</div>
+        <div class="kpi-value" style="color:#fbbf24">4</div>
+        <div class="kpi-sub">Karşılama %80–120</div>
+      </div>
+      <div class="kpi" style="--accent:#ef4444">
+        <div class="kpi-label">AÇIK VAR</div>
+        <div class="kpi-value" style="color:#f87171">2</div>
+        <div class="kpi-sub">Ek teminat gerekli</div>
+      </div>
+      <div class="kpi" style="--accent:#a855f7">
+        <div class="kpi-label">Toplam Teminat Değeri</div>
+        <div class="kpi-value" style="color:#c084fc">€1.1B</div>
+        <div class="kpi-sub">18 teminat belgesi</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">🔒 KDS-5: Teminat Yeterlilik Analizi</div>
+      <div class="card-sub">Basel III uyarınca teminat karşılama oranı %80 altına düşmemeli · Açık pozisyonlar kırmızı</div>
+      <div class="scroll-x">
+        <table class="tbl">
+          <thead><tr><th>Firma</th><th>Kredi Tutarı</th><th>Teminat Değeri</th><th>Karşılama %</th><th>Teminat Tipi</th><th>Durum</th><th>Açık</th></tr></thead>
+          <tbody>
+            <tr><td>Rhein Chemikalien</td><td>€150M</td><td>€160M</td><td>106.7%</td><td>Banka Garantisi</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>Frankfurt Finanz</td><td>€200M</td><td>€220M</td><td>110.0%</td><td>Surety</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>Stuttgart Auto</td><td>€100M</td><td>€120M</td><td>120.0%</td><td>Gayrimenkul</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>Anadolu Çelik</td><td>₺40M</td><td>₺77M</td><td>192.5%</td><td>Gayrimenkul + Makine</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>Trakya Otomotiv</td><td>€25M</td><td>€30M</td><td>120.0%</td><td>Akreditif</td><td><span class="pill pill-yellow">SINIRDA</span></td><td>—</td></tr>
+            <tr><td>Karadeniz Gıda</td><td>₺7.5M</td><td>₺10M</td><td>133.3%</td><td>Bloke Mevduat</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>Müller Masch.</td><td>€60M</td><td>€70M</td><td>116.7%</td><td>Surety (Allianz)</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+            <tr><td>İstanbul Kimya</td><td>€18M</td><td>€20M</td><td>111.1%</td><td>Akreditif (DB)</td><td><span class="pill pill-green">YETERLİ</span></td><td>—</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAGE 5: FIRSATLAR (KDS-6) -->
+  <div class="page" id="page-opportunities">
+    <div class="card">
+      <div class="card-title">💡 KDS-6: Çapraz Satış Fırsatları</div>
+      <div class="card-sub">Risk skoru &lt;40 VE limitinin %60'tan azını kullanan firmalar · INTERSECT ile tespit edildi · Müşteri ilişkileri ekibine aksiyon listesi</div>
+      <div class="grid-3" style="margin-bottom:20px">
+        <div class="kpi" style="--accent:#14b8a6">
+          <div class="kpi-label">Fırsat Firma</div>
+          <div class="kpi-value" style="color:#2dd4bf">8</div>
+          <div class="kpi-sub">Görüşme planlanacak</div>
+        </div>
+        <div class="kpi" style="--accent:#a855f7">
+          <div class="kpi-label">Kullanılabilir Kapasite</div>
+          <div class="kpi-value" style="color:#c084fc">€312M</div>
+          <div class="kpi-sub">Ek ürün potansiyeli</div>
+        </div>
+        <div class="kpi" style="--accent:#22c55e">
+          <div class="kpi-label">Ort. Risk Skoru</div>
+          <div class="kpi-value" style="color:#4ade80">18</div>
+          <div class="kpi-sub">Çok düşük risk profili</div>
+        </div>
+      </div>
+      <table class="tbl">
+        <thead><tr><th>Firma</th><th>Ülke</th><th>Sektör</th><th>Açık Limit</th><th>Kullanım %</th><th>Risk Skoru</th><th>Not</th><th>Öneri</th></tr></thead>
+        <tbody>
+          <tr><td>Stuttgart Automotive</td><td>🇩🇪</td><td>Otomotiv</td><td>€20M</td><td>83%</td><td><span class="pill pill-green">10</span></td><td>AAA</td><td><span class="pill pill-blue">Hedge ürünü</span></td></tr>
+          <tr><td>Frankfurt Finanz</td><td>🇩🇪</td><td>Finans</td><td>€50M</td><td>80%</td><td><span class="pill pill-green">8</span></td><td>AAA</td><td><span class="pill pill-blue">Sendikasyon</span></td></tr>
+          <tr><td>Müller Maschinenbau</td><td>🇩🇪</td><td>Makine</td><td>€15M</td><td>80%</td><td><span class="pill pill-green">15</span></td><td>AA</td><td><span class="pill pill-blue">Akreditif</span></td></tr>
+          <tr><td>Berliner Energietechnik</td><td>🇩🇪</td><td>Enerji</td><td>€10M</td><td>82%</td><td><span class="pill pill-green">18</span></td><td>AA</td><td><span class="pill pill-blue">Proje fin.</span></td></tr>
+          <tr><td>Ankara Enerji</td><td>🇹🇷</td><td>Enerji</td><td>₺5M</td><td>94%</td><td><span class="pill pill-green">22</span></td><td>A</td><td><span class="pill pill-blue">Yeni kredi</span></td></tr>
+          <tr><td>Ege Makine</td><td>🇹🇷</td><td>Makine</td><td>€5M</td><td>80%</td><td><span class="pill pill-green">25</span></td><td>A</td><td><span class="pill pill-blue">İhracat L/C</span></td></tr>
+          <tr><td>Kapadokya Tarım</td><td>🇹🇷</td><td>Tarım Tech</td><td>₺500K</td><td>92%</td><td><span class="pill pill-green">18</span></td><td>AA</td><td><span class="pill pill-blue">AR-GE fonu</span></td></tr>
+          <tr><td>Salzburg Agrar</td><td>🇦🇹</td><td>Gıda</td><td>€3M</td><td>80%</td><td><span class="pill pill-green">25</span></td><td>A</td><td><span class="pill pill-blue">Akreditif</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- PAGE 6: GÜNCELLEME (KDS-7) -->
+  <div class="page" id="page-update">
+    <div class="card">
+      <div class="card-title">🔄 KDS-7: Otomatik Risk Tier Güncelleme Logu</div>
+      <div class="card-sub">Son risk değerlendirmesine göre firma risk_tier alanları güncellendi · UPDATE + CASE WHEN</div>
+      <div class="log-row"><span class="log-time">09:00:01</span><div class="log-dot" style="background:#22c55e"></div><span style="font-size:13px"><strong>Stuttgart Automotive</strong> → <span class="pill pill-green">LOW</span> (skor: 10)</span></div>
+      <div class="log-row"><span class="log-time">09:00:01</span><div class="log-dot" style="background:#22c55e"></div><span style="font-size:13px"><strong>Frankfurt Finanz</strong> → <span class="pill pill-green">LOW</span> (skor: 8)</span></div>
+      <div class="log-row"><span class="log-time">09:00:01</span><div class="log-dot" style="background:#22c55e"></div><span style="font-size:13px"><strong>Rhein Chemikalien</strong> → <span class="pill pill-green">LOW</span> (skor: 12)</span></div>
+      <div class="log-row"><span class="log-time">09:00:02</span><div class="log-dot" style="background:#3b82f6"></div><span style="font-size:13px"><strong>Anadolu Çelik</strong> → <span class="pill pill-blue">MEDIUM</span> (skor: 52, önceki: MEDIUM)</span></div>
+      <div class="log-row"><span class="log-time">09:00:02</span><div class="log-dot" style="background:#3b82f6"></div><span style="font-size:13px"><strong>İstanbul Kimya</strong> → <span class="pill pill-blue">MEDIUM</span> (skor: 38)</span></div>
+      <div class="log-row"><span class="log-time">09:00:02</span><div class="log-dot" style="background:#f59e0b"></div><span style="font-size:13px"><strong>Karadeniz Gıda</strong> → <span class="pill pill-yellow">HIGH</span> (skor: 68, ⬆️ MEDIUM'dan yükseltildi)</span></div>
+      <div class="log-row"><span class="log-time">09:00:03</span><div class="log-dot" style="background:#ef4444"></div><span style="font-size:13px"><strong>Trakya Otomotiv</strong> → <span class="pill pill-red">WATCH</span> (skor: 72, ⬆️ MEDIUM'dan yükseltildi)</span></div>
+      <div class="log-row"><span class="log-time">09:00:03</span><div class="log-dot" style="background:#ef4444"></div><span style="font-size:13px"><strong>Güneydoğu İnşaat</strong> → <span class="pill pill-red">WATCH</span> (skor: 82, mevcut durum korundu)</span></div>
+      <div class="log-row"><span class="log-time">09:00:03</span><div class="log-dot" style="background:#ef4444"></div><span style="font-size:13px"><strong>Marmara Tekstil</strong> → <span class="pill pill-red">WATCH</span> (skor: 75, limit zaten SUSPENDED)</span></div>
+      <div style="margin-top:20px;padding:14px;background:var(--bg3);border-radius:8px;font-size:13px;">
+        <strong>Güncelleme Özeti:</strong>
+        <span style="color:var(--text2)"> 20 firma işlendi · 2 firma yukarı tier'a taşındı (Karadeniz Gıda, Trakya Otomotiv) · 0 firma aşağı indi · Sistem 09:00:03'te tamamlandı.</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">📊 Tier Güncelleme Öncesi / Sonrası</div>
+      <div class="card-sub">Risk tier dağılımı değişimi</div>
+      <div class="chart-box">
+        <canvas id="tierCompareChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// CLOCK
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent = now.toLocaleString('tr-TR');
+}
+updateClock(); setInterval(updateClock, 1000);
+
+// PAGE NAVIGATION
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// CHART DEFAULTS
+Chart.defaults.color = '#94a3b8';
+Chart.defaults.borderColor = '#2e3247';
+Chart.defaults.font.family = 'Segoe UI, system-ui, sans-serif';
+
+// 1. COUNTRY CHART
+new Chart(document.getElementById('countryChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['🇩🇪 Almanya (EUR)', '🇹🇷 Türkiye (TRY)', '🇹🇷 Türkiye (EUR)', '🇦🇹 Avusturya'],
+    datasets: [{
+      data: [687, 153, 68, 34],
+      backgroundColor: ['#3b82f6','#f59e0b','#ef4444','#22c55e'],
+      borderWidth: 0,
+      hoverOffset: 8
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { padding: 12, font: { size: 11 } } } },
+    cutout: '62%'
+  }
+});
+
+// 2. RISK TIER CHART
+new Chart(document.getElementById('riskTierChart'), {
+  type: 'bar',
+  data: {
+    labels: ['LOW', 'MEDIUM', 'HIGH', 'WATCH'],
+    datasets: [{
+      label: 'Firma Sayısı',
+      data: [11, 4, 2, 3],
+      backgroundColor: ['#22c55e','#3b82f6','#f59e0b','#ef4444'],
+      borderRadius: 6, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#2e3247' }, ticks: { stepSize: 2 } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// 3. RISK SCORE SCATTER
+new Chart(document.getElementById('riskScoreChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Frankfurt\nFinanz','Stuttgart\nAuto','Rhein\nChem.','Müller\nMasch.','Berliner\nEnerji','Kapadokya\nTarım','Ankara\nEnerji','Boğaziçi\nLoj.','Bayern\nLoj.','Wien\nHandel','İstanbul\nKimya','Ege\nMakine','Trakya\nAuto','Anadolu\nÇelik','İstanbul\nKimya','Hamburg\nTekstil','Karadeniz\nGıda','Marmara\nTekstil','Güneydoğu\nİnşaat'],
+    datasets: [{
+      label: 'Risk Skoru',
+      data: [8,10,12,15,18,18,22,28,20,32,38,25,72,55,38,35,68,75,82],
+      backgroundColor: (ctx) => {
+        const v = ctx.raw;
+        if (v < 30) return '#22c55e';
+        if (v < 50) return '#3b82f6';
+        if (v < 70) return '#f59e0b';
+        return '#ef4444';
+      },
+      borderRadius: 4, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      annotation: { annotations: { line1: { type: 'line', yMin: 60, yMax: 60, borderColor: '#ef4444', borderWidth: 1.5, borderDash: [5,5] } } }
+    },
+    scales: {
+      y: { beginAtZero: true, max: 100, grid: { color: '#2e3247' } },
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+    }
+  }
+});
+
+// 4. SECTOR CHART
+new Chart(document.getElementById('sectorChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Enerji (TR)', 'Kimya (DE)', 'Otomotiv (DE)', 'Çelik (DE)', 'Makine (DE)'],
+    datasets: [
+      { label: 'Kullanılan (M EUR)', data: [85, 150, 100, 72, 60], backgroundColor: '#3b82f6', borderRadius: 4, borderSkipped: false },
+      { label: 'Sektör Ort. (M EUR)', data: [95, 65, 75, 85, 48], backgroundColor: '#374151', borderRadius: 4, borderSkipped: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#2e3247' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+
+// 5. PORTFOLIO CHART
+new Chart(document.getElementById('portfolioChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Frankfurt\nFinanz', 'Rhein\nChem.', 'Stuttgart\nAuto', 'Ankara\nEnerji', 'Müller\nMasch.', 'Bayern\nLoj.', 'Dresden\nStahl', 'Berliner\nEnerji', 'Hamburg\nTekstil', 'Trakya\nAuto'],
+    datasets: [{
+      label: 'Onaylanan Kredi (M EUR)',
+      data: [200, 150, 100, 85, 60, 35, 72, 45, 16, 25],
+      backgroundColor: ['#3b82f6','#3b82f6','#3b82f6','#f59e0b','#3b82f6','#3b82f6','#3b82f6','#3b82f6','#22c55e','#ef4444'],
+      borderRadius: 5, borderSkipped: false
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#2e3247' } },
+      x: { grid: { display: false }, ticks: { font: { size: 10 } } }
+    }
+  }
+});
+
+// 6. TIER COMPARE CHART
+new Chart(document.getElementById('tierCompareChart'), {
+  type: 'bar',
+  data: {
+    labels: ['LOW', 'MEDIUM', 'HIGH', 'WATCH'],
+    datasets: [
+      { label: 'Güncelleme Öncesi', data: [11, 6, 0, 3], backgroundColor: '#374151', borderRadius: 4, borderSkipped: false },
+      { label: 'Güncelleme Sonrası', data: [11, 4, 2, 3], backgroundColor: ['#22c55e','#3b82f6','#f59e0b','#ef4444'], borderRadius: 4, borderSkipped: false }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { position: 'bottom', labels: { font: { size: 11 }, padding: 12 } } },
+    scales: {
+      y: { beginAtZero: true, grid: { color: '#2e3247' } },
+      x: { grid: { display: false } }
+    }
+  }
+});
+</script>
+</body>
+</html>
